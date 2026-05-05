@@ -1,0 +1,227 @@
+openapi: 3.0.3
+info:
+  title: Union API
+  description: API da Union Lab
+  version: 1.0.0
+  contact:
+    name: API Support
+
+servers:
+  - url: https://unionlab.squareweb.app
+    description: Servidor de produção
+
+security:
+  - ApiKeyAuth: []
+
+paths:
+  /api/botlist/data:
+    get:
+      summary: Obter informações do bot
+      description: Retorna informações detalhadas sobre o bot autenticado
+      tags:
+        - BotList
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Informações do bot retornadas com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: "1029434583332179988"
+                  prefix: "u."
+                  language: "typescript"
+                  description: "Melhor bot do servidor"
+                  ownerId: "573812452165156864"
+                  analysis:
+                    status: "verified"
+                    threadId: "1496867940702748833"
+                    analysis_id: "69ea20eb9fc75d1f0824c858"
+                    checker: "573812452165156864"
+                    verifiedAt: "2026-04-23T13:39:11.000Z"
+                  uploadAt: "2026-04-23T10:38:22.000Z"
+                  offlineAt:
+                    type: string
+                    format: date-time
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/botlist/check_vote:
+    get:
+      summary: Verificar voto de usuário
+      description: Verifica se um usuário votou no bot dentro de um período de tempo específico
+      tags:
+        - BotList
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          description: ID do usuário do Discord (mínimo 17 caracteres)
+          schema:
+            type: string
+            minLength: 17
+            example: "123456789012345678"
+        - name: maxTime
+          in: query
+          required: false
+          description: Tempo máximo em minutos para considerar o voto válido (padrão 30 minutos)
+          schema:
+            type: number
+            default: 30
+            minimum: 1
+            example: 60
+      responses:
+        '200':
+          description: Verificação de voto realizada com sucesso
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/VoteNotFound'
+                  - $ref: '#/components/schemas/VoteFound'
+              examples:
+                notVoted:
+                  summary: Usuário não votou
+                  value:
+                    voted: false
+                    message: "O usuário não votou no bot recentemente"
+                voted:
+                  summary: Usuário votou
+                  value:
+                    vote_id: "696e5883b31abd437c4beb4a"
+                    voted: true
+                    vote_count: 5
+                    date: "2026-05-05T14:30:00.000Z"
+        '400':
+          description: Parâmetros inválidos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Parâmetro 'userId' inválido ou ausente"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: API key fornecida pelo sistema de bots
+
+  schemas:
+    VoteNotFound:
+      type: object
+      properties:
+        voted:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "O usuário não votou no bot recentemente"
+
+    VoteFound:
+      type: object
+      properties:
+        voted:
+          type: boolean
+          example: true
+        vote_count:
+          type: integer
+          description: Número total de votos do usuário
+          example: 5
+        event:
+          type: boolean
+          description: Indica se o voto foi durante um evento especial
+          example: false
+        date:
+          type: string
+          format: date-time
+          description: Data e hora do último voto
+          example: "2026-05-05T14:30:00.000Z"
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Mensagem de erro
+
+    RateLimitError:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Too many requests"
+        retryAfter:
+          type: integer
+          description: Tempo em segundos para tentar novamente
+          example: 60
+
+  responses:
+    Unauthorized:
+      description: API key não fornecida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "API key não fornecida"
+
+    Forbidden:
+      description: API key inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "API key inválida"
+
+    RateLimited:
+      description: Muitas requisições - limite de taxa excedido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/RateLimitError'
+          example:
+            error: "Too many requests"
+            retryAfter: 60
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Segundos até poder tentar novamente
+
+    InternalError:
+      description: Erro interno do servidor
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "Erro interno"
+
+tags:
+  - name: BotList
+    description: Endpoints relacionados à lista de bots
